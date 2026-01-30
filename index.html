@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Siksoy Simülatör</title>
+
+<style>
+  body{
+    margin:0; overflow:hidden; background:#111;
+    font-family: Arial Black, Arial, sans-serif;
+    touch-action:none;
+  }
+  canvas{
+    display:block; margin:0 auto; background:#333;
+    border-left:6px solid #ffcc00;
+    border-right:6px solid #ffcc00;
+  }
+  #menu{
+    position:absolute; inset:0;
+    background:#000;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    z-index:10; color:#ffcc00; text-align:center;
+  }
+  h1,h2{ margin:10px; }
+  button{
+    padding:20px 60px; font-size:24px;
+    border:none; border-radius:50px;
+    background:#ffcc00; color:#000;
+    font-weight:bold; cursor:pointer;
+    box-shadow:0 8px #b38f00;
+  }
+  button:active{ transform:translateY(4px); box-shadow:0 2px #b38f00 }
+  #score{
+    position:absolute; top:15px; width:100%;
+    text-align:center; color:#fff;
+    font-size:28px; z-index:5;
+    text-shadow:2px 2px 5px #000;
+    pointer-events:none;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="score">0 m</div>
+
+<div id="menu">
+  <h1>SİKSOY SİMÜLATÖR</h1>
+  <button onclick="startGame()">OYNA</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+  // ===== CANVAS =====
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  canvas.width = Math.min(innerWidth, 450);
+  canvas.height = innerHeight;
+
+  const menu = document.getElementById("menu");
+  const scoreText = document.getElementById("score");
+
+  // ===== OYUNCU (BİZİM TIR FOTO) =====
+  const player = {
+    x: canvas.width/2 - 45,
+    y: canvas.height - 170,
+    w: 90,
+    h: 140
+  };
+
+  const playerImg = new Image();
+  playerImg.src = "bizimtir.png";
+
+  // ===== DÜŞMAN (ben.png) =====
+  const enemyImg = new Image();
+  enemyImg.src = "ben.png";
+
+  // ===== OYUN DEĞİŞKENLERİ =====
+  let enemies = [];
+  let score = 0;
+  let running = false;
+  let roadOffset = 0;
+
+  // ===== KONTROLLER =====
+  addEventListener("keydown", e => {
+    if(e.key === "ArrowLeft" && player.x > 20) player.x -= 40;
+    if(e.key === "ArrowRight" && player.x < canvas.width - 110) player.x += 40;
+  });
+
+  canvas.addEventListener("touchstart", e => {
+    const x = e.touches[0].clientX;
+    x < innerWidth/2 ? player.x -= 45 : player.x += 45;
+  });
+
+  // ===== DÜŞMAN OLUŞTUR =====
+  function spawnEnemy(){
+    if(!running) return;
+    enemies.push({
+      x: 30 + Math.random() * (canvas.width - 120),
+      y: -200,
+      w: 90,
+      h: 140,
+      speed: 7 + score / 200
+    });
+  }
+
+  // ===== BAŞLAT =====
+  function startGame(){
+    menu.style.display = "none";
+    running = true;
+    score = 0;
+    enemies = [];
+    scoreText.innerText = "0 m";
+    clearInterval(window.spawner);
+    window.spawner = setInterval(spawnEnemy, 1200);
+    animate();
+  }
+
+  // ===== GAME OVER =====
+  function gameOver(){
+    running = false;
+    menu.style.display = "flex";
+    menu.innerHTML = `
+      <h1>🚨 TÜH! 🚨</h1>
+      <h2>Mert Karakeçili<br>dorsemize çok pis girdi</h2>
+      <h2>${score} metre dayandın</h2>
+      <button onclick="location.reload()">TEKRAR</button>
+    `;
+  }
+
+  // ===== ANA DÖNGÜ =====
+  function animate(){
+    if(!running) return;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Yol
+    roadOffset += 15;
+    if(roadOffset > 100) roadOffset = 0;
+    ctx.setLineDash([40,60]);
+    ctx.strokeStyle = "rgba(255,255,255,.6)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(canvas.width/2, -100 + roadOffset);
+    ctx.lineTo(canvas.width/2, canvas.height + 100);
+    ctx.stroke();
+
+    // Oyuncu (foto)
+    ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
+
+    // Düşmanlar (foto)
+    enemies.forEach((e,i) => {
+      e.y += e.speed;
+      ctx.drawImage(enemyImg, e.x, e.y, e.w, e.h);
+
+      // Çarpışma
+      if(
+        player.x < e.x + e.w - 15 &&
+        player.x + player.w > e.x + 15 &&
+        player.y < e.y + e.h - 15 &&
+        player.y + player.h > e.y + 15
+      ){
+        gameOver();
+      }
+
+      if(e.y > canvas.height){
+        enemies.splice(i,1);
+        score += 10;
+        scoreText.innerText = score + " m";
+      }
+    });
+
+    requestAnimationFrame(animate);
+  }
+</script>
+
+</body>
+</html>
